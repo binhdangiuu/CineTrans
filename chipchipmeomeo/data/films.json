@@ -1,0 +1,39 @@
+{
+  "films": [
+    {
+      "id": "phim-thu-a",
+      "title": "Phim thử A",
+      "titleEn": "Demo Film A",
+      "cover": "covers/demo-a.jpg",
+      "description": "Phim mẫu để thử trang web: có đủ bản gốc kèm phụ đề tiếng Anh và bản lồng tiếng Việt. Thay bằng phim thật của bạn trong file data/films.json.",
+      "episodes": [
+        {
+          "n": 1,
+          "title": "Tập mở đầu",
+          "sub": { "video": "demo/a-ep1-en.mp4", "vtt": "demo/a-ep1-en.vtt" },
+          "dub": { "video": "demo/a-ep1-vi.mp4" }
+        },
+        {
+          "n": 2,
+          "title": "Tập thứ hai",
+          "sub": { "video": "demo/a-ep2-en.mp4", "vtt": "demo/a-ep2-en.vtt" },
+          "dub": { "video": "demo/a-ep2-vi.mp4" }
+        }
+      ]
+    },
+    {
+      "id": "phim-thu-b",
+      "title": "Phim thử B",
+      "titleEn": "Demo Film B",
+      "cover": "covers/demo-b.jpg",
+      "description": "Phim mẫu chưa có bản lồng tiếng, để xem trang web xử lý trường hợp này ra sao.",
+      "episodes": [
+        {
+          "n": 1,
+          "title": "Phim lẻ",
+          "sub": { "video": "demo/b-ep1-en.mp4", "vtt": "demo/b-ep1-en.vtt" }
+        }
+      ]
+    }
+  ]
+}
