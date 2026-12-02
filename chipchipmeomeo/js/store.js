@@ -70,8 +70,16 @@ export async function api(name, body) {
 }
 
 export async function checkAdmin() {
-  if (isDemo()) return false;
-  try { return Boolean((await api('admin', { action: 'me' })).admin); } catch { return false; }
+  if (isDemo()) return { admin: false, pending: 0 };
+  try { const r = await api('admin', { action: 'me' }); return { admin: Boolean(r.admin), pending: r.pending || 0 }; } catch { return { admin: false, pending: 0 }; }
+}
+
+// Gửi yêu cầu đăng ký: tài khoản chỉ dùng được sau khi quản trị viên duyệt
+export async function register(name, email, password, website) {
+  email = String(email || '').trim();
+  if (!email || !password) throw new Error('Bạn nhập email và mật khẩu nhé.');
+  if (password.length < 8) throw new Error('Mật khẩu cần ít nhất 8 ký tự.');
+  await api('register', { name, email, password, website });
 }
 
 export async function signIn(email, password) {
@@ -81,7 +89,7 @@ export async function signIn(email, password) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
     api('log', { email, ok: false }).catch(() => {});
-    if (/banned/i.test(error.message)) throw new Error('Tài khoản này đang bị khóa.');
+    if (/banned/i.test(error.message)) throw new Error('Tài khoản đang chờ duyệt hoặc đã bị khóa.');
     if (/invalid login|invalid credentials/i.test(error.message)) throw new Error('Sai email hoặc mật khẩu.');
     throw new Error(error.message);
   }

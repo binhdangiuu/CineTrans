@@ -1,6 +1,6 @@
 # chipchipmeomeo — trang xem phim hoạt hình của riêng mình
 
-Trang web xem phim với hai bản cho mỗi tập: **bản gốc tiếng Anh kèm phụ đề tiếng Anh** và **bản lồng tiếng Việt**.
+Trang web xem phim với hai bản cho mỗi tập: **bản gốc tiếng Anh kèm phụ đề tiếng Việt** và **bản lồng tiếng Việt**.
 Viết bằng HTML/CSS/JS thuần, không cần build, không cần cài gói npm.
 
 Những gì đã có:
@@ -12,9 +12,9 @@ Những gì đã có:
   - **quản lý tài khoản**: tạo tài khoản, đặt mật khẩu mới, khóa/mở khóa, đăng xuất mọi thiết bị, xóa.
 - Thư viện phim là màn hình chính, có ô tìm phim (gõ không dấu cũng được) và bộ lọc theo tình trạng lồng tiếng.
 - Bấm vào phim thì sang trang xem, mở đúng tập đang xem dở và tua đến đúng chỗ.
-- Đổi qua lại giữa bản phụ đề Anh và bản lồng tiếng mà vẫn giữ nguyên vị trí đang xem.
+- Đổi qua lại giữa bản phụ đề Việt và bản lồng tiếng mà vẫn giữ nguyên vị trí đang xem.
 - Bật/tắt phụ đề (CC), thanh tua, toàn màn hình, phím tắt khi đang ở trong khung phim (Space/K, ←/→, F, C).
-- Hết tập tự sang tập sau. Tập nào chưa có lồng tiếng thì tạm phát bản phụ đề Anh và ghi rõ lý do.
+- Hết tập tự sang tập sau. Tập nào chưa có lồng tiếng thì tạm phát bản gốc kèm phụ đề tiếng Việt và ghi rõ lý do.
 - Kệ phim trượt ra từ bên phải, dải "Xem phim khác" và nút phim trước/phim sau.
 - Tiến độ xem lưu theo tài khoản, xem dở trên laptop thì mở điện thoại xem tiếp được.
 - Bong bóng bay lên mỗi khi bấm. Hiệu ứng tự tắt nếu máy bật chế độ giảm chuyển động.
@@ -47,7 +47,7 @@ Mỗi tập cần:
 | File | Ví dụ | Ghi chú |
 |---|---|---|
 | Video bản gốc tiếng Anh | `lumi/ep01-en.mp4` | MP4 (H.264 + AAC) để trình duyệt nào cũng phát được |
-| Phụ đề tiếng Anh | `lumi/ep01-en.vtt` | Định dạng WebVTT. File `.srt` đổi sang `.vtt` được bằng Subtitle Edit hoặc ffmpeg |
+| Phụ đề tiếng Việt | `lumi/ep01-vi-sub.vtt` | Định dạng WebVTT. File `.srt` đổi sang `.vtt` được bằng Subtitle Edit hoặc ffmpeg |
 | Video lồng tiếng Việt | `lumi/ep01-vi.mp4` | Cùng độ dài với bản gốc để khi đổi bản không bị lệch |
 | Ảnh bìa | `covers/lumi.jpg` | Ảnh dọc tỉ lệ 3:4, khoảng 600×800 |
 
@@ -65,7 +65,7 @@ Rồi khai báo trong `data/films.json`:
     {
       "n": 1,
       "title": "Tên tập",
-      "sub": { "video": "lumi/ep01-en.mp4", "vtt": "lumi/ep01-en.vtt" },
+      "sub": { "video": "lumi/ep01-en.mp4", "vtt": "lumi/ep01-vi-sub.vtt" },
       "dub": { "video": "lumi/ep01-vi.mp4" }
     }
   ]
@@ -75,7 +75,7 @@ Rồi khai báo trong `data/films.json`:
 - `id` chỉ dùng chữ thường không dấu, số và dấu gạch ngang. Đổi `id` sau này sẽ làm mất tiến độ xem của phim đó.
 - `banner` (ảnh ngang 16:9) không bắt buộc. Nếu bỏ trống, khung "đang xem dở" dùng ảnh bìa.
 - Tập chưa có lồng tiếng thì bỏ phần `"dub"`.
-- Muốn bản lồng tiếng cũng có phụ đề tiếng Việt thì thêm `"vtt": "lumi/ep01-vi.vtt"` vào phần `"dub"`.
+- Phần `"vtt"` của bản gốc là phụ đề tiếng Việt. Muốn bản lồng tiếng cũng có phụ đề thì thêm `"vtt": "lumi/ep01-vi.vtt"` vào phần `"dub"`.
 
 Mẹo nén video cho nhẹ mà vẫn nét (720p, khoảng 150–250 MB cho tập 22 phút):
 
@@ -98,7 +98,7 @@ ffmpeg -i goc.mkv -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 23 -c:a aa
 1. Tạo tài khoản tại https://supabase.com, rồi tạo một project mới.
 2. Vào **SQL Editor → New query**, dán toàn bộ nội dung `supabase/schema.sql` rồi bấm **Run**.
    File này tạo bảng tiến độ xem, bảng lịch sử đăng nhập và các hàm cho trang Quản trị. Chạy lại nhiều lần cũng không sao.
-3. Vào **Authentication → Sign In / Providers**, tắt **Allow new users to sign up** để người lạ không tự đăng ký được.
+3. Vào **Authentication → Sign In / Providers**, tắt **Allow new users to sign up**. Cứ để nó tắt: trang có nút "Đăng ký" riêng, tài khoản đăng ký sẽ chờ bạn duyệt (xem mục 4). Nếu bật công tắc này thì người lạ qua mặt được bước duyệt.
 4. Tạo **tài khoản quản trị đầu tiên** (tài khoản của bạn): **Authentication → Users → Add user → Create new user**, nhập email và mật khẩu, tick **Auto Confirm User**.
    Các tài khoản sau này tạo ngay trong trang Quản trị.
 5. Vào **Project Settings → API Keys** (hoặc nút **Connect**). Bạn cần 3 thứ:
@@ -160,6 +160,7 @@ Mỗi lần thêm phim: tải video lên R2, sửa `data/films.json`, đẩy lê
 
 Đăng nhập bằng email có trong `ADMIN_EMAILS`, bấm **Quản trị** trên thanh đầu trang.
 
+- **Chờ duyệt**: người lạ bấm "Đăng ký" ở màn hình đăng nhập sẽ hiện ở đầu trang Quản trị, và có số đỏ nhỏ cạnh chữ "Quản trị". Bấm **Duyệt** thì họ đăng nhập được, bấm **Từ chối** thì yêu cầu bị xóa. Tối đa 20 yêu cầu chờ cùng lúc để chống gửi bừa.
 - Thấy một dòng **"Không vào được"** lạ trong lịch sử: có người thử đoán mật khẩu. Nếu xuất hiện nhiều lần, hãy đặt mật khẩu mới dài và khó đoán (dùng nút "Tạo ngẫu nhiên").
 - Thấy **"Nơi/thiết bị mới"** mà không phải bạn: vào **Thiết bị đang đăng nhập** bấm "Đăng xuất thiết bị này", rồi đặt mật khẩu mới cho tài khoản đó.
 - **Khóa** một tài khoản: tài khoản bị đăng xuất khỏi mọi thiết bị và không đăng nhập lại được cho tới khi mở khóa.
@@ -186,6 +187,7 @@ js/store.js           đăng nhập, tiến độ xem, gọi hàm server
 js/bubbles.js         hiệu ứng bong bóng
 js/util.js            hàm phụ
 api/admin.js          hàm server: quản lý tài khoản, thiết bị, lịch sử (chỉ admin)
+api/register.js       hàm server: nhận yêu cầu đăng ký (tạo tài khoản ở trạng thái chờ duyệt)
 api/log.js            hàm server: ghi lại mỗi lần đăng nhập kèm IP, nơi, thiết bị
 api/_lib.js           phần dùng chung của hàm server
 data/films.json       danh sách phim

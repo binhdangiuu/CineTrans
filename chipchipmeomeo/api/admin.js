@@ -1,5 +1,5 @@
 // POST /api/admin — các việc của quản trị viên. Mọi yêu cầu đều kiểm tra token và quyền admin trước.
-// body.action: me | overview | create | password | lock | unlock | delete | endSession | endAllSessions
+// body.action: me | overview | create | approve | password | lock | unlock | delete | endSession | endAllSessions
 import { configured, json, sb, userFromRequest, isAdmin, readJson } from './_lib.js';
 
 const LOCK_FOREVER = '876000h'; // ~100 năm
@@ -12,6 +12,7 @@ const slim = (u) => ({
   last_sign_in_at: u.last_sign_in_at,
   locked: Boolean(u.banned_until && Date.parse(u.banned_until) > Date.now()),
   admin: isAdmin(u),
+  pending: u.app_metadata?.pending === true,
 });
 
 const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(String(s || ''));
@@ -25,7 +26,12 @@ export default {
     if (!me) return json({ error: 'Bạn cần đăng nhập' }, 401);
     const body = await readJson(request);
     const admin = isAdmin(me);
-    if (body.action === 'me') return json({ admin });
+    if (body.action === 'me') {
+      if (!admin) return json({ admin: false });
+      let pending = 0;
+      try { pending = ((await sb('/auth/v1/admin/users?page=1&per_page=500'))?.users || []).filter((u) => u.app_metadata?.pending === true).length; } catch { /* không đếm được thì bỏ qua */ }
+      return json({ admin: true, pending });
+    }
     if (!admin) return json({ error: 'Chỉ quản trị viên mới làm được việc này' }, 403);
 
     const id = body.id;
@@ -53,6 +59,11 @@ export default {
           });
           return json({ ok: true, user: slim(u.user || u) });
         }
+        case 'approve': {
+          needId();
+          await sb(`/auth/v1/admin/users/${id}`, { method: 'PUT', body: { ban_duration: 'none', app_metadata: { pending: false } } });
+          return json({ ok: true });
+        }
         case 'password': {
           needId();
           const password = String(body.password || '');
@@ -70,7 +81,7 @@ export default {
         }
         case 'unlock': {
           needId();
-          await sb(`/auth/v1/admin/users/${id}`, { method: 'PUT', body: { ban_duration: 'none' } });
+          await sb(`/auth/v1/admin/users/${id}`, { method: 'PUT', body: { ban_duration: 'none', app_metadata: { pending: false } } });
           return json({ ok: true });
         }
         case 'delete': {

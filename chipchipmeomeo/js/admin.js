@@ -55,7 +55,12 @@ function markEvents(events) {
 }
 
 function draw(ctx) {
-  const { users, sessions, me } = data;
+  const { sessions, me } = data;
+  const pendingUsers = data.users.filter((u) => u.pending);
+  const users = data.users.filter((u) => !u.pending);
+  // Cập nhật số chờ duyệt trên thanh menu
+  const navLink = $('.nav a[href="#/quan-tri"]');
+  if (navLink) { $('.badge', navLink)?.remove(); if (pendingUsers.length) navLink.insertAdjacentHTML('beforeend', `<span class="badge" title="Đang chờ duyệt">${pendingUsers.length}</span>`); }
   const events = markEvents(data.events);
   const week = Date.now() - 7 * 86400e3;
   const failsWeek = events.filter((e) => !e.ok && Date.parse(e.at) > week).length;
@@ -64,6 +69,22 @@ function draw(ctx) {
   const shown = events.filter((e) => filter === 'all' || (filter === 'fail' ? !e.ok : e.flag === 'new' || e.flag === 'first'));
 
   $('#adminBody').innerHTML = `
+    ${pendingUsers.length ? `<section class="panel pending">
+      <div class="section-head"><h2>Chờ duyệt (${pendingUsers.length})</h2></div>
+      <p class="note">Những người này tự đăng ký. Họ chưa đăng nhập được cho tới khi bạn bấm Duyệt. Không nhận ra người nào thì bấm Từ chối.</p>
+      <div class="rows">
+        ${pendingUsers.map((u) => `<div class="arow">
+          <div class="grow">
+            <b>${esc(u.name || u.email)}</b>
+            <small>${esc(u.email)}, gửi lúc ${esc(fmtDateTime(u.created_at))}</small>
+          </div>
+          <div class="arow-actions">
+            <button class="btn btn-pink pop" data-approve="${u.id}">Duyệt</button>
+            <button class="btn btn-ghost pop danger" data-reject="${u.id}">Từ chối</button>
+          </div>
+        </div>`).join('')}
+      </div>
+    </section>` : ''}
     <div class="stats">
       <div class="stat"><b>${sessions.length}</b><span>thiết bị đang đăng nhập</span></div>
       <div class="stat ${failsWeek ? 'warn' : ''}"><b>${failsWeek}</b><span>lần đăng nhập không thành công trong 7 ngày</span></div>
@@ -145,12 +166,21 @@ function draw(ctx) {
       </form>
     </section>`;
 
-  const byId = (id) => users.find((u) => u.id === id);
+  const byId = (id) => data.users.find((u) => u.id === id);
   const run = async (action, payload, okMsg) => {
     try { await api('admin', { action, ...payload }); ctx.toast(okMsg); await ctx.reload(); }
     catch (e) { ctx.toast(e.message); }
   };
 
+  $$('[data-approve]').forEach((b) => (b.onclick = () => {
+    const u = byId(b.dataset.approve);
+    run('approve', { id: u.id }, `Đã duyệt ${u.email}. Họ đăng nhập được rồi.`);
+  }));
+  $$('[data-reject]').forEach((b) => (b.onclick = async () => {
+    const u = byId(b.dataset.reject);
+    if (await confirmBox(`Từ chối ${u.email}?`, 'Yêu cầu đăng ký sẽ bị xóa. Người này có thể đăng ký lại nếu muốn.', 'Từ chối', true))
+      run('delete', { id: u.id }, 'Đã từ chối yêu cầu');
+  }));
   $$('[data-filter]').forEach((b) => (b.onclick = () => { filter = b.dataset.filter; draw(ctx); }));
   $$('[data-end]').forEach((b) => (b.onclick = async () => {
     if (await confirmBox('Đăng xuất thiết bị này?', 'Thiết bị đó sẽ phải đăng nhập lại. Nếu đó không phải bạn, nên đặt mật khẩu mới luôn.', 'Đăng xuất'))

@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { esc, fold, fmtTime, $, $$, mediaUrl, throttle } from './util.js';
 import { initBubbles } from './bubbles.js';
-import { initAuth, currentUser, signIn, signOut, isDemo, isLocal, checkAdmin, loadProgress, saveProgress } from './store.js';
+import { initAuth, currentUser, signIn, register, signOut, isDemo, isLocal, checkAdmin, loadProgress, saveProgress } from './store.js';
 import { renderAdmin } from './admin.js';
 
 const app = $('#app');
@@ -60,7 +60,9 @@ async function boot() {
 }
 
 async function afterLogin() {
-  [S.progress, S.isAdmin] = await Promise.all([loadProgress(), checkAdmin()]);
+  let adm;
+  [S.progress, adm] = await Promise.all([loadProgress(), checkAdmin()]);
+  S.isAdmin = adm.admin; S.pending = adm.pending;
   window.onhashchange = route;
   route();
 }
@@ -152,7 +154,7 @@ function headerHTML(page) {
     <nav class="nav" aria-label="Điều hướng chính">
       <a href="#/" ${page === 'lib' ? 'aria-current="page"' : ''}>Thư viện phim</a>
       <a href="${watching}" ${page === 'watch' ? 'aria-current="page"' : ''} ${recent || page === 'watch' ? '' : 'aria-disabled="true"'}>Đang xem</a>
-      ${S.isAdmin ? `<a href="#/quan-tri" ${page === 'admin' ? 'aria-current="page"' : ''}>Quản trị</a>` : ''}
+      ${S.isAdmin ? `<a href="#/quan-tri" ${page === 'admin' ? 'aria-current="page"' : ''}>Quản trị${S.pending ? `<span class="badge" title="Đang chờ duyệt">${S.pending}</span>` : ''}</a>` : ''}
     </nav>
     <div class="top-right">
       ${page === 'admin' ? '' : page === 'lib'
@@ -193,33 +195,54 @@ function toast(msg) {
 
 /* ---------------- Đăng nhập ---------------- */
 
-function renderLogin() {
+function renderLogin(mode = 'login', notice = '') {
   leaveWatch();
+  const reg = mode === 'register';
   app.innerHTML = `
   <main class="login">
     <form id="loginForm" novalidate>
       <div class="logo">chipchipmeomeo</div>
+      ${notice ? `<p class="okmsg" role="status">${esc(notice)}</p>` : ''}
+      ${reg ? `<label for="ln">Tên hiển thị (không bắt buộc)</label>
+      <input id="ln" name="n" type="text" maxlength="60" autocomplete="nickname">` : ''}
       <label for="lu">Email</label>
       <input id="lu" name="u" type="email" autocomplete="username" required>
-      <label for="lp">Mật khẩu</label>
-      <input id="lp" name="p" type="password" autocomplete="current-password" required>
+      <label for="lp">Mật khẩu${reg ? ' (ít nhất 8 ký tự)' : ''}</label>
+      <input id="lp" name="p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? 'minlength="8"' : ''} required>
+      ${reg ? `<label for="lp2">Nhập lại mật khẩu</label>
+      <input id="lp2" name="p2" type="password" autocomplete="new-password" required>
+      <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">` : ''}
       <p class="err" id="lerr" role="alert"></p>
-      <button class="btn btn-pink pop" type="submit">Vào thư viện phim</button>
-      <p class="hint">Trang riêng tư. Mỗi lần đăng nhập, đúng hay sai, đều được ghi lại.</p>
+      <button class="btn btn-pink pop" type="submit">${reg ? 'Gửi đăng ký' : 'Vào thư viện phim'}</button>
+      <p class="hint">${reg
+        ? 'Tài khoản mới cần được quản trị viên duyệt rồi mới đăng nhập được.'
+        : 'Trang riêng tư. Mỗi lần đăng nhập, đúng hay sai, đều được ghi lại.'}</p>
+      <p class="switch">${reg
+        ? 'Đã có tài khoản? <button type="button" class="linkbtn" id="toLogin">Đăng nhập</button>'
+        : 'Chưa có tài khoản? <button type="button" class="linkbtn" id="toRegister">Đăng ký</button>'}</p>
     </form>
   </main>`;
   const form = $('#loginForm');
-  $('#lu').focus();
+  $(reg ? '#ln' : '#lu').focus();
+  const goLogin = $('#toLogin'), goReg = $('#toRegister');
+  if (goLogin) goLogin.onclick = () => renderLogin('login');
+  if (goReg) goReg.onclick = () => renderLogin('register');
   form.onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('button[type="submit"]', form);
     btn.disabled = true;
     $('#lerr').textContent = '';
     try {
+      if (reg) {
+        if (form.p.value !== form.p2.value) throw new Error('Hai mật khẩu chưa giống nhau.');
+        await register(form.n.value, form.u.value, form.p.value, form.website.value);
+        renderLogin('login', 'Đã gửi đăng ký. Khi quản trị viên duyệt xong, bạn đăng nhập bằng email và mật khẩu vừa tạo.');
+        return;
+      }
       await signIn(form.u.value, form.p.value);
       await afterLogin();
     } catch (err) {
-      $('#lerr').textContent = err.message || 'Không đăng nhập được.';
+      $('#lerr').textContent = err.message || (reg ? 'Chưa gửi được đăng ký.' : 'Không đăng nhập được.');
       btn.disabled = false;
     }
   };
@@ -246,7 +269,7 @@ function renderLibrary() {
         ${f.titleEn ? `<div class="en">${esc(f.titleEn)}</div>` : ''}
         <div class="where">${f.episodes.length > 1 ? `Tập ${n}${ep?.title ? ': ' + esc(ep.title) : ''}, ` : ''}${r ? 'đang ở phút ' + fmtTime(r.pos) : 'chưa bắt đầu'}</div>
         <div class="actions">
-          <a class="btn btn-pink pop" href="${watchHref(f, n)}" data-ver="sub"><span class="dot">EN</span>Xem bản phụ đề Anh</a>
+          <a class="btn btn-pink pop" href="${watchHref(f, n)}" data-ver="sub"><span class="dot">EN</span>Xem bản phụ đề Việt</a>
           ${ep?.dub?.video ? `<a class="btn btn-line pop" href="${watchHref(f, n)}" data-ver="dub"><span class="dot">VI</span>Xem bản lồng tiếng</a>` : ''}
         </div>
       </div>
@@ -336,7 +359,7 @@ function renderWatch(film, ep) {
           </div>
         </div>
         <div class="versions" role="group" aria-label="Chọn bản xem">
-          <button class="ver pop" data-v="sub"><span class="ico">EN</span><span><span class="n">Bản gốc, phụ đề tiếng Anh</span><span class="d">Nghe tiếng Anh, đọc phụ đề tiếng Anh</span></span></button>
+          <button class="ver pop" data-v="sub"><span class="ico">EN</span><span><span class="n">Bản gốc, phụ đề tiếng Việt</span><span class="d">Nghe tiếng Anh, đọc phụ đề tiếng Việt</span></span></button>
           <button class="ver pop" data-v="dub"><span class="ico">VI</span><span><span class="n">Lồng tiếng Việt</span><span class="d" id="dubDesc"></span></span></button>
         </div>
         <p class="note" id="verNote"></p>
@@ -359,7 +382,7 @@ function renderWatch(film, ep) {
           </div>
         </div>
         ${film.description ? `<p>${esc(film.description)}</p>` : ''}
-        <div class="tags"><span class="tag">Có phụ đề tiếng Anh</span><span class="tag ${di.warn ? 'warn' : ''}">${esc(di.text)}</span></div>
+        <div class="tags"><span class="tag">Có phụ đề tiếng Việt</span><span class="tag ${di.warn ? 'warn' : ''}">${esc(di.text)}</span></div>
       </aside>
     </div>
 
@@ -472,8 +495,8 @@ function setupPlayer(film, ep) {
     if (vtt) {
       const tr = document.createElement('track');
       tr.kind = 'subtitles';
-      tr.srclang = ver === 'sub' ? 'en' : 'vi';
-      tr.label = ver === 'sub' ? 'English' : 'Tiếng Việt';
+      tr.srclang = 'vi';
+      tr.label = 'Tiếng Việt';
       tr.src = mediaUrl(CONFIG.MEDIA_BASE_URL, vtt);
       tr.default = true;
       // Đẩy phụ đề lên trên thanh điều khiển
@@ -490,7 +513,7 @@ function setupPlayer(film, ep) {
     $('#audioBadge').textContent = 'Âm thanh: ' + (ver === 'sub' ? 'tiếng Anh (gốc)' : 'tiếng Việt (lồng tiếng)');
     $$('.ver').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ver)));
     $('#verNote').textContent = S.ver === 'dub' && ver === 'sub'
-      ? 'Tập này chưa có lồng tiếng nên đang phát bản phụ đề Anh. Sang tập có lồng tiếng, trang tự chuyển lại.'
+      ? 'Tập này chưa có lồng tiếng nên đang phát bản gốc, phụ đề tiếng Việt. Sang tập có lồng tiếng, trang tự chuyển lại.'
       : 'Bản bạn chọn được giữ khi đổi tập hoặc đổi phim. Đổi bản xem không làm mất chỗ đang xem.';
 
     video.addEventListener('loadedmetadata', () => {
@@ -512,7 +535,7 @@ function setupPlayer(film, ep) {
     setVer(v);
     const t = video.currentTime, playing = !video.paused;
     load(v, t, playing);
-    toast(v === 'dub' ? 'Đã chuyển sang bản lồng tiếng Việt' : 'Đã chuyển sang bản gốc, phụ đề tiếng Anh');
+    toast(v === 'dub' ? 'Đã chuyển sang bản lồng tiếng Việt' : 'Đã chuyển sang bản gốc, phụ đề tiếng Việt');
   }));
 
   const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
